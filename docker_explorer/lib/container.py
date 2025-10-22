@@ -25,7 +25,7 @@ from docker_explorer.lib import storage
 from docker_explorer.lib import utils
 
 
-class Container(object):
+class Container():
   """Implements methods to access information about a Docker container.
 
   Attributes:
