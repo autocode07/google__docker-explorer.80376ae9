@@ -220,7 +220,7 @@ class Overlay2Storage(OverlayStorage):
   LOWERDIR_NAME = 'lower'
   UPPERDIR_NAME = 'diff'
 
-  def _BuildLowerLayers(self, lower_content):
+def _BuildLowerLayers(self, lower_content):
     """Builds the OverlayFS mount argument for the lower layer.
 
     Args:
@@ -229,13 +229,14 @@ class Overlay2Storage(OverlayStorage):
     Returns:
       str: the mount.overlay command argument for the 'lower directory'.
     """
-    # For the overlay2 driver, the pointer to the 'lower directory' can be
-    # made of multiple layers.
-    # For that argument to be passed to the mount.overlay command, we need to
-    # reconstruct full paths to all these layers.
-    # ie: from 'abcd:0123' to '/var/lib/docker/abcd:/var/lib/docker/0123'
-    lower_dir = ':'.join([
-        os.path.join(self.docker_directory, self.STORAGE_METHOD, lower_)
-        for lower_ in lower_content.split(':')
-    ])
-    return lower_dir
+    # For overlay2 driver, lower_content contains colon-separated layer IDs
+    # that need to be converted to full paths
+    layer_ids = lower_content.split(':')
+    lower_dirs = []
+    
+    for layer_id in layer_ids:
+        layer_path = os.path.join(
+            self.docker_directory, self.STORAGE_METHOD, layer_id, 'diff')
+        lower_dirs.append(layer_path)
+    
+    return ':'.join(lower_dirs)
