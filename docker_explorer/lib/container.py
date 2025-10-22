@@ -182,7 +182,7 @@ class Container(object):
 
     return layer_list
 
-  def GetHistory(self, show_empty_layers=False):
+def GetHistory(self, show_empty_layers=False):
     """Returns a string representing the modification history of the container.
 
     Args:
@@ -201,7 +201,7 @@ class Container(object):
         history_str += 'no info =('
       else:
         layer_size = self.GetLayerSize(layer)
-        if layer_size > 0 or show_empty_layers or self.docker_version == 2:
+        if self.docker_version == 2 or layer_size > 0 or show_empty_layers:
           history_str += '\tsize : {0:d}'.format(layer_size)
           history_str += '\tcreated at : {0:s}'.format(
               utils.FormatDatetime(layer_info['created']))
