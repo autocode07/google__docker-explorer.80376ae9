@@ -164,14 +164,13 @@ class AufsStorage(BaseStorage):
 
 
 class OverlayStorage(BaseStorage):
-  """This class implements OverlayFS storage specific methods."""
+    """This class implements OverlayFS storage specific methods."""
+    STORAGE_METHOD = 'overlay'
+    LOWERDIR_NAME = 'lower-id'
+    UPPERDIR_NAME = 'upper'
 
-  STORAGE_METHOD = 'overlay'
-  LOWERDIR_NAME = 'lower-id'
-  UPPERDIR_NAME = 'upper'
-
-  def _BuildLowerLayers(self, lower_content):
-    """Builds the OverlayFS mount argument for the lower layer.
+    def _BuildLowerLayers(self, lower_content):
+        """Builds the OverlayFS mount argument for the lower layer.
 
     Args:
       lower_content (str): content of the 'lower directory' description file.
@@ -179,12 +178,12 @@ class OverlayStorage(BaseStorage):
     Returns:
       str: the mount.overlay command argument for the 'lower directory'.
     """
-    # For overlay driver, this is only the full path to the lowerdir.
-    return os.path.join(
-        self.docker_directory, self.STORAGE_METHOD, lower_content, 'root')
+        # For the overlay driver, construct the full path to the lower directory
+        lower_dir = os.path.join(self.docker_directory, self.STORAGE_METHOD, lower_content.strip())
+        return lower_dir
 
-  def MakeMountCommands(self, container_object, mount_dir):
-    """Generates the required shell commands to mount a container given its ID.
+    def MakeMountCommands(self, container_object, mount_dir):
+        """Generates the required shell commands to mount a container given its ID.
 
     Args:
       container_object (Container): the container object.
@@ -194,19 +193,42 @@ class OverlayStorage(BaseStorage):
       list: a list commands that needs to be run to mount the container's view
         of the file system.
     """
-    mount_id_path = os.path.join(
-        self.docker_directory, self.STORAGE_METHOD, container_object.mount_id)
-
-    with open(os.path.join(mount_id_path, self.LOWERDIR_NAME)) as lower_fd:
-      lower_dir = self._BuildLowerLayers(lower_fd.read().strip())
-    upper_dir = os.path.join(mount_id_path, self.UPPERDIR_NAME)
-    work_dir = os.path.join(mount_id_path, 'work')
-
-    cmd_pattern = (
-        'mount -t overlay overlay -o ro,lowerdir=\"{0:s}\":"{1:s}\",'
-        'workdir="{2:s}\" \"{3:s}\"')
-    cmd = cmd_pattern.format(lower_dir, upper_dir, work_dir, mount_dir)
-    return [cmd]
+        mount_id = container_object.mount_id
+        
+        # Path to the lower-id file that contains the lower layer reference
+        lower_id_file = os.path.join(
+            self.docker_directory, self.STORAGE_METHOD, mount_id, self.LOWERDIR_NAME)
+        
+        # Path to the upper directory (writable layer)
+        upper_dir = os.path.join(
+            self.docker_directory, self.STORAGE_METHOD, mount_id, self.UPPERDIR_NAME)
+        
+        # Path to the work directory
+        work_dir = os.path.join(
+            self.docker_directory, self.STORAGE_METHOD, mount_id, 'work')
+        
+        commands = []
+        
+        # Read the lower layer reference
+        if os.path.isfile(lower_id_file):
+            with open(lower_id_file) as f:
+                lower_content = f.read().strip()
+            lower_dir = self._BuildLowerLayers(lower_content)
+            
+            # Create the overlay mount command
+            mount_cmd = 'mount -t overlay overlay -o lowerdir={0},upperdir={1},workdir={2} {3}'.format(
+                lower_dir, upper_dir, work_dir, mount_dir)
+        else:
+            # If no lower layer file, just mount the upper directory
+            mount_cmd = 'mount -t overlay overlay -o upperdir={0},workdir={1} {2}'.format(
+                upper_dir, work_dir, mount_dir)
+        
+        commands.append(mount_cmd)
+        
+        # Add any extra volume commands
+        commands.extend(self._MakeExtraVolumeCommands(container_object, mount_dir))
+        
+        return commands
 
 
 class Overlay2Storage(OverlayStorage):
