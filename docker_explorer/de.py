@@ -267,7 +267,7 @@ class DockerExplorer(object):
 
     return result_string
 
-  def Main(self):
+def Main(self):
     """The main method for the DockerExplorer class.
 
     It instantiates the Storage Object and Handles arguments parsing.
@@ -296,7 +296,7 @@ class DockerExplorer(object):
         print(self.GetRepositoriesString())
 
     else:
-      raise ValueError('Unhandled command %s' % options.command)
+      raise ValueError('Unhandled command %s' / options.command)
 
 
 if __name__ == '__main__':
