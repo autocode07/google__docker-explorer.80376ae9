@@ -116,24 +116,6 @@ class DockerExplorer(object):
         '--show-empty', help='Show empty layers (disabled by default)',
         action='store_true')
 
-  def ParseArguments(self):
-    """Parses the command line arguments.
-
-    Returns:
-      argparse.ArgumentParser : the argument parser object.
-    """
-    self._argument_parser = argparse.ArgumentParser()
-    self.AddBasicOptions(self._argument_parser)
-
-    command_parser = self._argument_parser.add_subparsers(dest='command')
-    self.AddMountCommand(command_parser)
-    self.AddListCommand(command_parser)
-    self.AddHistoryCommand(command_parser)
-
-    opts = self._argument_parser.parse_args()
-
-    return opts
-
   def ParseOptions(self, options):
     """Parses the command line options."""
     self.docker_directory = os.path.abspath(options.docker_directory)
@@ -221,14 +203,6 @@ class DockerExplorer(object):
           container_object.config_image_name)
 
     return result_string
-
-  def ShowContainers(self, only_running=False):
-    """Displays the running containers.
-
-    Args:
-      only_running (bool): Whether we display only running Containers.
-    """
-    print(self.GetContainersString(only_running=only_running))
 
   def ShowHistory(self, container_id, show_empty_layers=False):
     """Prints the modification history of a container.
