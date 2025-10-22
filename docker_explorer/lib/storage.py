@@ -119,7 +119,7 @@ class AufsStorage(BaseStorage):
     super(AufsStorage, self).__init__(
         docker_directory=docker_directory, docker_version=docker_version)
 
-  def MakeMountCommands(self, container_object, mount_dir):
+def MakeMountCommands(self, container_object, mount_dir):
     """Generates the required shell commands to mount a container given its ID.
 
     Args:
@@ -130,36 +130,37 @@ class AufsStorage(BaseStorage):
       list: a list commands that needs to be run to mount the container's view
         of the file system.
     """
-    if not os.path.isfile('/sbin/mount.aufs'):
-      print('Could not find /sbin/mount.aufs. Please install the aufs-tools '
-            'package.')
-
     mount_id = container_object.mount_id
-
-    container_layers_filepath = os.path.join(
-        self.docker_directory, self.STORAGE_METHOD, 'layers', mount_id)
-    container_id = os.path.join(
-        self.docker_directory, self.STORAGE_METHOD, 'diff', mount_id)
-    if self.docker_version == 1:
-      container_layers_filepath = os.path.join(
-          self.docker_directory, self.STORAGE_METHOD, 'layers', container_id)
-
+    
+    # Build paths for overlay storage
+    overlay_path = os.path.join(self.docker_directory, self.STORAGE_METHOD)
+    lower_id_file = os.path.join(overlay_path, mount_id, self.LOWERDIR_NAME)
+    upper_dir = os.path.join(overlay_path, mount_id, self.UPPERDIR_NAME)
+    
     commands = []
-    mountpoint_path = os.path.join(
-        self.docker_directory, self.STORAGE_METHOD, 'diff', container_id)
-    commands.append('mount -t aufs -o ro,br={0:s}=ro+wh none {1:s}'.format(
-        mountpoint_path, mount_dir))
-    with open(container_layers_filepath) as container_layers_file:
-      layers = container_layers_file.read().split()
-      for layer in layers:
-        mountpoint_path = os.path.join(
-            self.docker_directory, self.STORAGE_METHOD, 'diff', layer)
-        commands.append(
-            'mount -t aufs -o ro,remount,append:{0:s}=ro+wh none {1:s}'.format(
-                mountpoint_path, mount_dir))
-
+    
+    # Read the lower-id file to get the lower layers
+    if os.path.isfile(lower_id_file):
+        with open(lower_id_file, 'r') as f:
+            lower_content = f.read().strip()
+        lower_dirs = self._BuildLowerLayers(lower_content)
+        
+        # Add the upper directory to the front of lower directories
+        if os.path.isdir(upper_dir):
+            all_lower_dirs = upper_dir + ':' + lower_dirs
+        else:
+            all_lower_dirs = lower_dirs
+    else:
+        # If no lower-id file, just use the upper directory
+        all_lower_dirs = upper_dir
+    
+    # Create the overlay mount command
+    commands.append('mount -t overlay -o ro,lowerdir={0:s} none {1:s}'.format(
+        all_lower_dirs, mount_dir))
+    
+    # Add extra volume commands
     commands.extend(self._MakeExtraVolumeCommands(container_object, mount_dir))
-
+    
     return commands
 
 
